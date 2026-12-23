@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>スイムレーン図メーカー</title>
+<meta name="claude:search" content="Excelの業務手順書から手順テキストを作り、テキストからスイムレーン図(業務フロー図)をPowerPointで出力するツール。ファイルを読み込み、手順を編集すると、担当者とシステムごとのレーンに分かれた図がその場で更新される。Swimlane diagram maker, business process flowchart, PPTX export.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <claude-header class="bar"><h1>スイムレーン図メーカー</h1></claude-header>
+  <p>Excelの手順書をテキストに。テキストをPowerPointの業務フロー図に。</p>
+</header>
+
+<main>
+  <section id="s1" aria-labelledby="h1">
+    <h2 id="h1">1. Excelから手順テキストを作る</h2>
+    <label class="drop" id="dropX" for="fileX"><b>Excelの手順書を選ぶ</b><span>またはここにドラッグ(.xlsx / .xlsm、50MBまで)</span><input type="file" id="fileX" accept=".xlsx,.xlsm"></label>
+    <div id="book" hidden>
+      <p id="bookInfo"></p>
+      <fieldset><legend>読み取るシート</legend><div id="sheets"></div></fieldset>
+      <label class="check" id="imgRow"><input type="checkbox" id="withImages" checked> <span>スクリーンショットの内容も読み取る</span></label>
+      <div class="row"><button type="button" class="main" id="runAI" hidden>AIで読み取る</button><button type="button" id="runRules">AIを使わず簡易読み取り</button></div>
+      <p class="hint" id="aiNote"></p>
+    </div>
+    <div id="busy" hidden role="status"><i></i><span id="busyText"></span><button type="button" id="stop">中止</button></div>
+    <p class="msg" id="msg1" role="alert" hidden></p>
+  </section>
+
+  <section id="s2" aria-labelledby="h2">
+    <h2 id="h2">2. 手順テキストを確認する</h2>
+    <div class="row">
+      <label class="btn" id="dropT" for="fileT">テキストを開く<input type="file" id="fileT" accept=".txt,.md,text/plain"></label>
+      <button type="button" id="saveT">テキストを保存</button>
+      <button type="button" id="undo" disabled>元に戻す</button>
+    </div>
+    <textarea id="text" spellcheck="false" aria-label="手順テキスト"></textarea>
+    <p class="hint" id="textNote">見本を表示しています。書き換えると、図もすぐに変わります。</p>
+    <div id="free" hidden><p>決まった形式ではない文章のようです。AIで手順の形に整えると、図にできます。</p><button type="button" class="main" id="runFree">AIで形式を整える</button></div>
+    <ul id="issues"></ul>
+    <details><summary>テキストの書き方</summary>
+<pre>### S04 在庫はあるか
+- 担当: 営業担当
+- 種別: 判断
+- 次(あり): S05
+- 次(なし): S06</pre>
+      <ul>
+        <li>種別は「開始」「処理」「判断」「終了」の4つです。</li>
+        <li>「次」には、次に進む手順の番号を書きます。前の番号を書くと差し戻しになります。</li>
+        <li>「次」を複数行書くと、判断では分岐、それ以外では並行作業になります。</li>
+        <li>「登場者」の並び順が、図の上からの順になります。</li>
+        <li>「要確認: はい」と書いた手順は、赤い破線の枠になります。</li>
+      </ul>
+    </details>
+  </section>
+
+  <section id="s3" aria-labelledby="h3">
+    <div class="head"><h2 id="h3">3. スイムレーン図を保存する</h2><button type="button" class="main" id="saveP">PowerPointを保存</button></div>
+    <p class="msg" id="msg3" role="status" hidden></p>
+    <div id="pages"></div>
+    <p class="hint">手順の詳細と出典は、PowerPointのノートに入ります。図形はPowerPointで動かしたり書き換えたりできます。</p>
+  </section>
+</main>
+
+<script src="vendor/jszip.min.js"></script>
+<script src="js/format.js"></script>
+<script src="js/layout.js"></script>
+<script src="js/draw.js"></script>
+<script src="js/pptx.js"></script>
+<script src="js/excel.js"></script>
+<script src="js/rules.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
