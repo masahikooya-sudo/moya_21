@@ -22,15 +22,15 @@ var SL = globalThis.SL || (globalThis.SL = {});
 {"name":"業務名","summary":"1〜2文の概要","actors":[{"kind":"社外|担当者|システム","name":"営業担当"}],"steps":[{"id":"S01","name":"注文内容を入力する","actor":"営業担当","type":"開始|処理|判断|終了","systems":["販売管理システム"],"details":["「受注登録」画面を開く"],"source":"シート「受注」B8","confirm":false,"next":[{"to":"S02","label":""}]}],"notes":["S06: 〜"]}`;
 
   const MSG = {
-    not_granted: 'Claudeの利用が許可されていません。ページを開き直して「許可」を選ぶか、簡易読み取りをお使いください。',
+    not_granted: 'Claudeの利用が許可されていません。ページを開き直して「許可」を選んでください。',
     sampling_disabled: 'このアカウントではClaudeを利用できません。簡易読み取りをお使いください。',
     rate_limited: 'Claudeの利用上限に達したか、混み合っています。しばらく待ってからもう一度お試しください。',
     session_expired: 'ログインの有効期限が切れました。Claudeにログインし直してください。',
-    prompt_too_large: '手順書の文字量が多すぎます。対象のシートを減らしてください。',
-    invalid_json: '手順が多く、読み取り結果が途中で切れたようです。対象のシートを減らしてもう一度お試しください。',
+    prompt_too_large: '文字量が多すぎます。業務ごとに分けて、もう一度お試しください。',
+    invalid_json: '手順が多く、読み取り結果が途中で切れたようです。業務ごとに分けて、もう一度お試しください。',
     image_rejected: '読み取れない画像が含まれています。「画像も読み取る」を外してお試しください。',
     images_unavailable: 'この画面では画像を読み取れません。「画像も読み取る」を外してお試しください。',
-    refused: 'この内容は読み取りできませんでした。対象のシートを変えてお試しください。',
+    refused: 'この内容は読み取りできませんでした。内容を変えてお試しください。',
   };
   SL.aiMessage = e => (e?.user ? e.message : MSG[e?.code] || '読み取りの途中で通信に失敗しました。もう一度お試しください。');
 
@@ -46,7 +46,7 @@ var SL = globalThis.SL || (globalThis.SL = {});
   };
 
   const check = m => {
-    if (!m.steps.length) throw Object.assign(new Error('業務の手順が見つかりませんでした。対象のシートを確認してください。'), { user: true });
+    if (!m.steps.length) throw Object.assign(new Error('業務の手順が見つかりませんでした。業務の流れが書かれているか確認してください。'), { user: true });
     return m;
   };
 
@@ -87,8 +87,10 @@ var SL = globalThis.SL || (globalThis.SL = {});
     return m;
   };
 
-  SL.formatByAI = async (sample, text, { signal, onStep }) => {
-    onStep('文章を手順の形に整えています。1〜2分ほどかかることがあります');
-    return check(SL.normalize(await sample.json(`${RULES}\n\n# 業務の説明文(source は空にする)\n<手順書>\n${text}\n</手順書>`, { signal })));
+  SL.formatByAI = async (sample, text, name, { signal, onStep }) => {
+    onStep('業務の流れを整理しています。1〜3分ほどかかることがあります');
+    return check(SL.normalize(await sample.json(`${RULES}\n\n# 業務の説明文${name ? `「${name}」` : ''}(テキストファイル。source は「12行目」のように根拠の行を書く)\n<手順書>\n${text}\n</手順書>`, {
+      signal, onText: ({ text }) => { const n = (text.match(/"actor"\s*:/g) || []).length; if (n) onStep(`手順を書き出しています(${n}件)`); },
+    })));
   };
 }

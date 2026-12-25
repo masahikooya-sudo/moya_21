@@ -15,6 +15,17 @@ var SL = globalThis.SL || (globalThis.SL = {});
   const short = t => { const s = t.split(/[\n。]/)[0].trim(); return [...s].length > 24 ? [...s].slice(0, 23).join('') + '…' : s; };
   const guess = t => (/(ですか|か[??]|かどうか|場合は.*場合は|OK.*NG)/i.test(t.normalize('NFKC')) ? '判断' : '処理');
 
+  // 「営業担当: 〜」「営業担当が〜」のように、手順の頭に書かれた担当を取り出す
+  const lead = t => {
+    const m = t.match(/^([^:、。]{1,14}?)\s*:\s*(.+)$/) || t.match(/^([^、。]{0,12}?(?:担当者?|部署?|課|係|者|長|様|客|先|店|銀行|システム|センター))(?:が|は)、?(.+)$/);
+    return m ? { actor: m[1], name: m[2] } : { name: t };
+  };
+
+  SL.textByRules = (text, name) => {
+    const items = text.split(/\r\n|\r|\n/).map((t, r) => ({ kind: 'cell', text: t.trim(), r, c: 0, r2: r, c2: 0, ref: `${r + 1}行目` })).filter(i => i.text);
+    return SL.readByRules({ name: name || '業務フロー', sheets: [{ name: '', items }] });
+  };
+
   SL.readByRules = (book, names) => {
     const steps = [], sheets = book.sheets.filter(s => !names || names.includes(s.name));
     for (const s of sheets) {
@@ -26,7 +37,7 @@ var SL = globalThis.SL || (globalThis.SL = {});
         for (const c of cs) for (const k in HEAD) if (!map[k] && HEAD[k].test(key(c.text))) { map[k] = c; break; }
         if (map.name && Object.keys(map).length >= 2) { head = { r, map }; break; }
       }
-      const src = (a, b) => `シート「${s.name}」${a}${b && b !== a ? ':' + b : ''}`;
+      const src = (a, b) => (!s.name ? a : `シート「${s.name}」${a}${b && b !== a ? ':' + b : ''}`);
       if (head) {
         const at = (cs, h) => h && cs.find(c => c.c <= h.c2 && c.c2 >= h.c);
         let actor = '', cur = null;
@@ -54,12 +65,12 @@ var SL = globalThis.SL || (globalThis.SL = {});
           if (!t) continue;
           const who = t.match(/^【(.{1,12})】$/) || t.match(/^(?:担当者?|実施者)\s*:\s*(.{1,15})$/);
           if (who) { actor = who[1]; if (cur && !cur.actor) cur.actor = actor; continue; }
-          if (m && m[0].length < t.length) steps.push(cur = { name: short(t.slice(m[0].length)), actor, details: [], systems: [], source: src(it.ref), type: guess(t) });
+          if (m && m[0].length < t.length) { const l = lead(t.slice(m[0].length)); steps.push(cur = { name: short(l.name), actor: l.actor || actor, details: [], systems: [], source: src(it.ref), type: guess(t) }); }
           else if (cur) cur.details.push(t);
         }
       }
     }
-    if (!steps.length) throw Object.assign(new Error('手順の表や番号付きの手順が見つかりませんでした。「AIで読み取る」をお試しください。'), { user: true });
+    if (!steps.length) throw Object.assign(new Error('番号付きの手順が見つかりませんでした。「1. 営業担当: 注文を受ける」のように番号を付けるか、Claude上でこのページを開いてAIで読み取ってください。'), { user: true });
     steps.forEach((s, i) => {
       s.id = 'x' + i;
       s.actor = s.actor || '担当者';
@@ -69,6 +80,6 @@ var SL = globalThis.SL || (globalThis.SL = {});
       if (!i) s.type = '開始'; else if (i === steps.length - 1) s.type = '終了';
     });
     const actors = [...new Set(steps.map(s => s.actor))].map(name => ({ name, kind: /システム|サーバ|自動/.test(name) ? 'システム' : /顧客|お客|取引先|仕入先|銀行/.test(name) ? '社外' : '担当者' }));
-    return SL.normalize({ name: book.name, summary: '', actors, steps, notes: ['AIを使わない簡易読み取りの結果です。上から順に並べただけなので、分岐・差し戻し・スクリーンショットの内容は含まれていません。', ...steps.filter(s => s.confirm).map(s => `「${s.name}」は判断の可能性があります。`)] });
+    return SL.normalize({ name: book.name, summary: '', actors, steps, notes: ['AIを使わない簡易読み取りの結果です。上から順に並べただけなので、分岐や差し戻しは含まれていません。', ...steps.filter(s => s.confirm).map(s => `「${s.name}」は判断の可能性があります。`)] });
   };
 }

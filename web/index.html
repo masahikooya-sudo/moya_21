@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>スイムレーン図メーカー</title>
-<meta name="claude:search" content="Excelの業務手順書から手順テキストを作り、テキストからスイムレーン図(業務フロー図)をPowerPointで出力するツール。ファイルを読み込み、手順を編集すると、担当者とシステムごとのレーンに分かれた図がその場で更新される。Swimlane diagram maker, business process flowchart, PPTX export.">
+<meta name="claude:search" content="業務手順を書いたテキストファイルをアップロードすると、内容を読み取り、担当者とシステムごとのレーンに分かれたスイムレーン図(業務フロー図)をPowerPointで出力するツール。読み取った内容はその場で直せて、図もすぐに変わる。Swimlane diagram maker, business process flowchart, PPTX export.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -11,36 +11,38 @@
 <body>
 <header>
   <claude-header class="bar"><h1>スイムレーン図メーカー</h1></claude-header>
-  <p>Excelの手順書をテキストに。テキストをPowerPointの業務フロー図に。</p>
+  <p>業務手順のテキストファイルを読み取り、PowerPointの業務フロー図にします。</p>
 </header>
 
 <main>
   <section id="s1" aria-labelledby="h1">
-    <h2 id="h1">1. Excelから手順テキストを作る</h2>
-    <label class="drop" id="dropX" for="fileX"><b>Excelの手順書を選ぶ</b><span>またはここにドラッグ(.xlsx / .xlsm、50MBまで)</span><input type="file" id="fileX" accept=".xlsx,.xlsm"></label>
-    <div id="book" hidden>
-      <p id="bookInfo"></p>
-      <fieldset><legend>読み取るシート</legend><div id="sheets"></div></fieldset>
-      <label class="check" id="imgRow"><input type="checkbox" id="withImages" checked> <span>スクリーンショットの内容も読み取る</span></label>
-      <div class="row"><button type="button" class="main" id="runAI" hidden>AIで読み取る</button><button type="button" id="runRules">AIを使わず簡易読み取り</button></div>
-      <p class="hint" id="aiNote"></p>
-    </div>
+    <h2 id="h1">1. テキストファイルをアップロードする</h2>
+    <label class="drop" id="dropX" for="fileT"><b>テキストファイルを選ぶ</b><span>またはここにドラッグ(.txt / .md)</span><input type="file" id="fileT" accept=".txt,.md,.text,text/plain"></label>
+    <p class="hint" id="aiNote">業務の流れが書かれていれば、書き方は自由です。</p>
     <div id="busy" hidden role="status"><i></i><span id="busyText"></span><button type="button" id="stop">中止</button></div>
     <p class="msg" id="msg1" role="alert" hidden></p>
   </section>
 
+  <section id="s3" aria-labelledby="h3">
+    <div class="head"><h2 id="h3">2. スイムレーン図を確認して保存する</h2><button type="button" class="main" id="saveP">PowerPointを保存</button></div>
+    <p class="msg" id="msg3" role="status" hidden></p>
+    <p class="hint" id="textNote">見本を表示しています。ファイルをアップロードすると、その内容の図に変わります。</p>
+    <ul id="notes"></ul>
+    <div id="pages"></div>
+    <p class="hint">手順の詳細は、PowerPointのノートに入ります。図形はPowerPointで動かしたり書き換えたりできます。</p>
+  </section>
+
   <section id="s2" aria-labelledby="h2">
-    <h2 id="h2">2. 手順テキストを確認する</h2>
+    <h2 id="h2">3. 図の内容を直す(必要なとき)</h2>
+    <p class="hint">読み取った内容です。書き換えると、上の図もすぐに変わります。図の手順を押すと、その場所に移動します。</p>
     <div class="row">
-      <label class="btn" id="dropT" for="fileT">テキストを開く<input type="file" id="fileT" accept=".txt,.md,text/plain"></label>
-      <button type="button" id="saveT">テキストを保存</button>
       <button type="button" id="undo" disabled>元に戻す</button>
+      <button type="button" id="saveT">この内容をテキストで保存</button>
     </div>
-    <textarea id="text" spellcheck="false" aria-label="手順テキスト"></textarea>
-    <p class="hint" id="textNote">見本を表示しています。書き換えると、図もすぐに変わります。</p>
-    <div id="free" hidden><p>決まった形式ではない文章のようです。AIで手順の形に整えると、図にできます。</p><button type="button" class="main" id="runFree">AIで形式を整える</button></div>
+    <textarea id="text" spellcheck="false" aria-label="図のもとになる手順"></textarea>
+    <div id="free" hidden><p>文章のままでは図にできません。読み取ると、図になります。</p><button type="button" class="main" id="runFree">この文章を読み取って図にする</button></div>
     <ul id="issues"></ul>
-    <details><summary>テキストの書き方</summary>
+    <details><summary>書き方</summary>
 <pre>### S04 在庫はあるか
 - 担当: 営業担当
 - 種別: 判断
@@ -54,13 +56,16 @@
         <li>「要確認: はい」と書いた手順は、赤い破線の枠になります。</li>
       </ul>
     </details>
-  </section>
-
-  <section id="s3" aria-labelledby="h3">
-    <div class="head"><h2 id="h3">3. スイムレーン図を保存する</h2><button type="button" class="main" id="saveP">PowerPointを保存</button></div>
-    <p class="msg" id="msg3" role="status" hidden></p>
-    <div id="pages"></div>
-    <p class="hint">手順の詳細と出典は、PowerPointのノートに入ります。図形はPowerPointで動かしたり書き換えたりできます。</p>
+    <details id="excel"><summary>Excelの手順書しかない場合</summary>
+      <label class="btn" for="fileX">Excelファイルを選ぶ(.xlsx / .xlsm)<input type="file" id="fileX" accept=".xlsx,.xlsm"></label>
+      <div id="book" hidden>
+        <p id="bookInfo"></p>
+        <fieldset><legend>読み取るシート</legend><div id="sheets"></div></fieldset>
+        <label class="check" id="imgRow"><input type="checkbox" id="withImages" checked> <span>スクリーンショットの内容も読み取る</span></label>
+        <div class="row"><button type="button" class="main" id="runAI" hidden>AIで読み取る</button><button type="button" id="runRules">AIを使わず簡易読み取り</button></div>
+        <p class="hint" id="bookNote"></p>
+      </div>
+    </details>
   </section>
 </main>
 
